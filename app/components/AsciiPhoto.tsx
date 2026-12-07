@@ -11,13 +11,15 @@ const FONT_PX = 11;
 /** How long the reveal takes, from the lightest cell to the darkest. */
 const REVEAL_MS = 450;
 /** One lift for every character, so thin characters on black read about as bright as the photo. */
-const CHAR_GAIN = 1.6;
+const CHAR_GAIN = 1.2;
+/** Below 1, mid and dark patches get heavier characters, so their color has enough ink to show. */
+const DENSITY_GAMMA = 0.5;
 /** How far the slow wave pushes a cell's lightness up and down the ramp. */
 const DRIFT = 0.13;
 /** The resting characters redraw this often. They shift slowly, so 5fps is enough. */
 const DRIFT_FRAME_MS = 200;
 
-type Cell = { x: number; y: number; w: number; h: number; v: number; phase: number; color: string };
+type Cell = { x: number; y: number; w: number; h: number; v: number; density: number; phase: number; color: string };
 
 /**
  * A photo drawn in the hero's characters on black. Each character is the average color of
@@ -57,7 +59,7 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
         const cell = cells[i];
         // Lighter than the reveal's level: left clear, so the photo shows.
         if (cell.v > 1 - progress) continue;
-        const v = cell.v + DRIFT * Math.sin(cell.phase - shift);
+        const v = cell.density + DRIFT * Math.sin(cell.phase - shift);
         const at = v <= 0 ? 0 : v >= 1 ? top : Math.min(top, Math.floor(v * RAMP.length));
         ctx.fillStyle = '#000';
         ctx.fillRect(cell.x, cell.y, cell.w, cell.h);
@@ -124,6 +126,8 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
             w: Math.round((c + 1) * charWidth) - x,
             h: Math.round((r + 1) * fontPx) - y,
             v: ((lum[i] - lo) / range) * 0.999,
+            // Weight comes from the strongest channel, so a deep saturated color gets as much ink as a gray of the same strength.
+            density: Math.pow(Math.max(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]) / 255, DENSITY_GAMMA),
             phase: Math.sqrt(dx * dx + dy * dy) * 0.03 + Math.atan2(dy, dx) * 2,
             color: `rgb(${Math.min(255, Math.round(data[i * 4] * CHAR_GAIN))},${Math.min(255, Math.round(data[i * 4 + 1] * CHAR_GAIN))},${Math.min(255, Math.round(data[i * 4 + 2] * CHAR_GAIN))})`,
           });
