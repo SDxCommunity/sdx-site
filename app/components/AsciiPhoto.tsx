@@ -11,13 +11,19 @@ const FONT_PX = 11;
 const REVEAL_MS = 520;
 /** The most a cell's photo is darkened behind its character. */
 const MAX_DIM = 0.85;
+/** How far the slow wave pushes a cell's lightness up and down the ramp. */
+const DRIFT = 0.13;
+/** The resting characters redraw this often. They shift slowly, so about 12fps is enough. */
+const DRIFT_FRAME_MS = 80;
 
-type Cell = { x: number; y: number; w: number; h: number; ch: string; color: string; dim: number; at: number };
+type Cell = { x: number; y: number; w: number; h: number; v: number; gain: number; phase: number; color: string; at: number };
 
 /**
  * A photo drawn in the hero's characters. Each character takes the average color of the
  * patch of photo behind it, over the dimmed photo. On hover the characters give way to the
- * photo one by one, in a wave from the pointer. The canvas only redraws while that wave is moving.
+ * photo one by one, in a wave from the pointer. At rest the hero's slow swirl passes through the
+ * characters: it nudges each cell's lightness, so its character steps along the ramp. The canvas
+ * stops drawing when it is off screen or fully revealed.
  */
 export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string }) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -39,18 +45,28 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
     let raf = 0;
     let last = 0;
     let fontPx = FONT_PX;
+    let ink: number[] = [];
+    let lastDraw = 0;
+    let visible = false;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-    const render = () => {
+    const render = (now: number) => {
+      lastDraw = now;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const sweep = progress * 1.17;
+      const shift = reduceMotion.matches ? 0 : now * 0.0009;
+      const top = RAMP.length - 1;
       for (let i = 0; i < cells.length; i++) {
         const cell = cells[i];
         // Reached by the wave: left clear, so the photo shows.
         if (sweep > cell.at) continue;
-        ctx.fillStyle = `rgba(0,0,0,${cell.dim})`;
+        const v = cell.v + DRIFT * Math.sin(cell.phase - shift);
+        const at = v <= 0 ? 0 : v >= 1 ? top : Math.min(top, Math.floor(v * RAMP.length));
+        // Darken the photo by the light the character adds, so the cell stays as bright as the bare photo.
+        ctx.fillStyle = `rgba(0,0,0,${Math.min(MAX_DIM, ink[at] * cell.gain).toFixed(3)})`;
         ctx.fillRect(cell.x, cell.y, cell.w, cell.h);
         ctx.fillStyle = cell.color;
-        ctx.fillText(cell.ch, cell.x, cell.y);
+        ctx.fillText(RAMP[at], cell.x, cell.y);
       }
     };
 
@@ -81,7 +97,7 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
       pctx.font = ctx.font;
       pctx.textBaseline = 'top';
       pctx.fillStyle = '#fff';
-      const ink = Array.from(RAMP).map((ch) => {
+      ink = Array.from(RAMP).map((ch) => {
         pctx.clearRect(0, 0, cellW, cellH);
         pctx.fillText(ch, 0, 0);
         const a = pctx.getImageData(0, 0, cellW, cellH).data;
@@ -125,9 +141,9 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
           const green = data[i * 4 + 1];
           const blue = data[i * 4 + 2];
           const lift = (95 + 160 * v) / Math.max(red, green, blue, 1);
-          const rampAt = Math.min(RAMP.length - 1, Math.floor(v * RAMP.length));
-          // Darken the photo by exactly the light the character adds, so the cell is as bright as the bare photo.
-          const dim = Math.min(MAX_DIM, (ink[rampAt] * Math.min(lift, 255 / Math.max(red, green, blue, 1))));
+          // The hero swirl's phase at this cell: distance from the center plus the angle around it.
+          const dx = (c * charWidth - canvas.width / 2) / dpr;
+          const dy = (r * fontPx - canvas.height / 2) / dpr;
           const x = Math.round(c * charWidth);
           const y = Math.round(r * fontPx);
           cells.push({
@@ -135,8 +151,9 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
             y,
             w: Math.round((c + 1) * charWidth) - x,
             h: Math.round((r + 1) * fontPx) - y,
-            ch: RAMP[rampAt],
-            dim,
+            v,
+            gain: Math.min(lift, 255 / Math.max(red, green, blue, 1)),
+            phase: Math.sqrt(dx * dx + dy * dy) * 0.03 + Math.atan2(dy, dx) * 2,
             color: `rgb(${Math.min(255, Math.round(red * lift))},${Math.min(255, Math.round(green * lift))},${Math.min(255, Math.round(blue * lift))})`,
             at: 0,
           });
@@ -147,7 +164,8 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
       aim(canvas.width / 2, canvas.height / 2);
       ctx.font = `${fontPx}px ${getComputedStyle(box).fontFamily}`;
       ctx.textBaseline = 'top';
-      render();
+      render(performance.now());
+      start();
     };
 
     /** Orders the cells by distance from a point, in device pixels, with a little noise so the front is ragged. */
@@ -166,12 +184,24 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
     };
 
     const tick = (now: number) => {
-      const dt = Math.min(now - last, 50);
+      raf = 0;
+      if (progress !== target) {
+        const step = Math.min(now - last, 50) / REVEAL_MS;
+        progress = target > progress ? Math.min(target, progress + step) : Math.max(target, progress - step);
+        render(now);
+      } else if (now - lastDraw >= DRIFT_FRAME_MS) {
+        render(now);
+      }
       last = now;
-      const step = dt / REVEAL_MS;
-      progress = target > progress ? Math.min(target, progress + step) : Math.max(target, progress - step);
-      render();
-      raf = progress === target ? 0 : requestAnimationFrame(tick);
+      start();
+    };
+
+    /** Keeps drawing while a wave is moving, or while resting characters are on screen. */
+    const start = () => {
+      if (raf || document.hidden) return;
+      const drifting = visible && progress < 1 && !reduceMotion.matches;
+      if (progress === target && !drifting) return;
+      raf = requestAnimationFrame(tick);
     };
 
     const go = (to: number, e: PointerEvent) => {
@@ -182,15 +212,13 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
         aim((e.clientX - rect.left) * k, (e.clientY - rect.top) * k);
       }
       target = to;
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (reduceMotion.matches) {
         progress = to;
-        render();
+        render(performance.now());
         return;
       }
-      if (!raf) {
-        last = performance.now();
-        raf = requestAnimationFrame(tick);
-      }
+      last = performance.now();
+      start();
     };
     const onEnter = (e: PointerEvent) => go(1, e);
     const onLeave = (e: PointerEvent) => go(0, e);
@@ -200,11 +228,19 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
     document.fonts?.ready.then(build).catch(() => {});
     const ro = new ResizeObserver(build);
     ro.observe(box);
+    const io = new IntersectionObserver((entries) => {
+      visible = entries.some((entry) => entry.isIntersecting);
+      start();
+    });
+    io.observe(box);
+    document.addEventListener('visibilitychange', start);
     box.addEventListener('pointerenter', onEnter);
     box.addEventListener('pointerleave', onLeave);
     return () => {
       img.removeEventListener('load', build);
       ro.disconnect();
+      io.disconnect();
+      document.removeEventListener('visibilitychange', start);
       box.removeEventListener('pointerenter', onEnter);
       box.removeEventListener('pointerleave', onLeave);
       cancelAnimationFrame(raf);
