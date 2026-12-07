@@ -1,11 +1,11 @@
 'use client'
 
 import React from 'react';
-import Image from 'next/image';
 import MotionSection from '@/app/components/motion/MotionSection';
 import MotionGrid from '@/app/components/motion/MotionGrid';
 import MotionCard from '@/app/components/motion/MotionCard';
 import SectionTitle from '@/app/components/SectionTitle';
+import AsciiPhoto from '@/app/components/AsciiPhoto';
 import { Count } from '@/app/components/StatStrip';
 
 const stats = [
@@ -71,13 +71,7 @@ export default function WhatWeDo() {
                 style={program.image ? undefined : { backgroundImage: STRIPES }}
               >
                 {program.image && (
-                  <Image
-                    src={program.image}
-                    alt=""
-                    fill
-                    sizes="(min-width: 1024px) 270px, (min-width: 640px) 50vw, 100vw"
-                    className="object-cover"
-                  />
+                  <AsciiPhoto src={program.image} sizes="(min-width: 1024px) 270px, (min-width: 640px) 50vw, 100vw" />
                 )}
               </div>
               <h3 className="mt-5 font-display text-2xl text-white tracking-tight">{program.name}</h3>
