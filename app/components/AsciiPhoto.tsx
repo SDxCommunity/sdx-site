@@ -11,16 +11,13 @@ const FONT_PX = 11;
 const REVEAL_MS = 520;
 /** The most a cell's photo is darkened behind its character. */
 const MAX_DIM = 0.85;
-/** Width of the scrambling band at the front of the reveal, as a share of the sweep. */
-const BAND = 0.14;
 
 type Cell = { x: number; y: number; w: number; h: number; ch: string; color: string; dim: number; at: number };
 
 /**
  * A photo drawn in the hero's characters. Each character takes the average color of the
  * patch of photo behind it, over the dimmed photo. On hover the characters give way to the
- * photo one by one, in a wave from the pointer, with a band of scrambling characters at
- * its front. The canvas only redraws while that wave is moving.
+ * photo one by one, in a wave from the pointer. The canvas only redraws while that wave is moving.
  */
 export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string }) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -45,20 +42,11 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
 
     const render = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const sweep = progress * (1 + BAND + 0.16);
+      const sweep = progress * 1.17;
       for (let i = 0; i < cells.length; i++) {
         const cell = cells[i];
-        const past = sweep - cell.at;
-        // Past the band: left clear, so the photo shows.
-        if (past > BAND) continue;
-        if (past > 0) {
-          // In the band: a random bright character over a lighter veil.
-          ctx.fillStyle = `rgba(0,0,0,${cell.dim * 0.6})`;
-          ctx.fillRect(cell.x, cell.y, cell.w, cell.h);
-          ctx.fillStyle = 'rgba(255,255,255,0.9)';
-          ctx.fillText(RAMP[Math.floor(Math.random() * RAMP.length)], cell.x, cell.y);
-          continue;
-        }
+        // Reached by the wave: left clear, so the photo shows.
+        if (sweep > cell.at) continue;
         ctx.fillStyle = `rgba(0,0,0,${cell.dim})`;
         ctx.fillRect(cell.x, cell.y, cell.w, cell.h);
         ctx.fillStyle = cell.color;

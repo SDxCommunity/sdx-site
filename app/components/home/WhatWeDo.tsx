@@ -54,7 +54,7 @@ export default function WhatWeDo() {
                 // top, so every number sits on one line even when a label wraps to two.
                 <div key={stat.label} className="flex flex-col-reverse justify-end items-center px-2 text-center">
                   <dt className="mt-2 text-xs sm:text-sm text-white/55">{stat.label}</dt>
-                  <dd className="font-display text-[clamp(1.05rem,5.6vw,1.35rem)] sm:text-[2rem] lg:text-[2.25rem] leading-none tracking-tight whitespace-nowrap bg-gradient-to-r from-[#8fe3ec] via-[#c8b8ff] to-[#ffb9a0] bg-clip-text text-transparent">
+                  <dd className="font-display text-[clamp(1.05rem,5.6vw,1.35rem)] sm:text-[2rem] lg:text-[2.25rem] leading-none tracking-tight whitespace-nowrap text-white">
                     <Count to={stat.value} suffix={stat.suffix} />
                   </dd>
                 </div>
