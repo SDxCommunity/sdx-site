@@ -9,12 +9,12 @@ const RAMP = '.·:-=+*&%#@';
 const FONT_PX = 11;
 /** How long the reveal takes to cross the whole photo. */
 const REVEAL_MS = 520;
-/** How dark the photo sits behind the characters. It keeps its color. */
-const DIM = 0.72;
+/** The most a cell's photo is darkened behind its character. */
+const MAX_DIM = 0.85;
 /** Width of the scrambling band at the front of the reveal, as a share of the sweep. */
 const BAND = 0.14;
 
-type Cell = { x: number; y: number; w: number; h: number; ch: string; color: string; at: number };
+type Cell = { x: number; y: number; w: number; h: number; ch: string; color: string; dim: number; at: number };
 
 /**
  * A photo drawn in the hero's characters. Each character takes the average color of the
@@ -53,13 +53,13 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
         if (past > BAND) continue;
         if (past > 0) {
           // In the band: a random bright character over a lighter veil.
-          ctx.fillStyle = `rgba(0,0,0,${DIM * 0.6})`;
+          ctx.fillStyle = `rgba(0,0,0,${cell.dim * 0.6})`;
           ctx.fillRect(cell.x, cell.y, cell.w, cell.h);
           ctx.fillStyle = 'rgba(255,255,255,0.9)';
           ctx.fillText(RAMP[Math.floor(Math.random() * RAMP.length)], cell.x, cell.y);
           continue;
         }
-        ctx.fillStyle = `rgba(0,0,0,${DIM})`;
+        ctx.fillStyle = `rgba(0,0,0,${cell.dim})`;
         ctx.fillRect(cell.x, cell.y, cell.w, cell.h);
         ctx.fillStyle = cell.color;
         ctx.fillText(cell.ch, cell.x, cell.y);
@@ -81,6 +81,26 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
       const charWidth = ctx.measureText('@').width || fontPx * 0.6;
       const cols = Math.ceil(canvas.width / charWidth);
       const rows = Math.ceil(canvas.height / fontPx);
+
+      // How much of its cell each character inks, measured from the font itself.
+      const cellW = Math.max(1, Math.round(charWidth));
+      const cellH = Math.max(1, Math.round(fontPx));
+      const probe = document.createElement('canvas');
+      probe.width = cellW;
+      probe.height = cellH;
+      const pctx = probe.getContext('2d', { willReadFrequently: true });
+      if (!pctx) return;
+      pctx.font = ctx.font;
+      pctx.textBaseline = 'top';
+      pctx.fillStyle = '#fff';
+      const ink = Array.from(RAMP).map((ch) => {
+        pctx.clearRect(0, 0, cellW, cellH);
+        pctx.fillText(ch, 0, 0);
+        const a = pctx.getImageData(0, 0, cellW, cellH).data;
+        let sum = 0;
+        for (let i = 3; i < a.length; i += 4) sum += a[i];
+        return sum / (255 * cellW * cellH);
+      });
 
       // One pixel per character, cropped the way object-cover crops the photo: its average color.
       const sample = document.createElement('canvas');
@@ -117,6 +137,9 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
           const green = data[i * 4 + 1];
           const blue = data[i * 4 + 2];
           const lift = (95 + 160 * v) / Math.max(red, green, blue, 1);
+          const rampAt = Math.min(RAMP.length - 1, Math.floor(v * RAMP.length));
+          // Darken the photo by exactly the light the character adds, so the cell is as bright as the bare photo.
+          const dim = Math.min(MAX_DIM, (ink[rampAt] * Math.min(lift, 255 / Math.max(red, green, blue, 1))));
           const x = Math.round(c * charWidth);
           const y = Math.round(r * fontPx);
           cells.push({
@@ -124,7 +147,8 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
             y,
             w: Math.round((c + 1) * charWidth) - x,
             h: Math.round((r + 1) * fontPx) - y,
-            ch: RAMP[Math.min(RAMP.length - 1, Math.floor(v * RAMP.length))],
+            ch: RAMP[rampAt],
+            dim,
             color: `rgb(${Math.min(255, Math.round(red * lift))},${Math.min(255, Math.round(green * lift))},${Math.min(255, Math.round(blue * lift))})`,
             at: 0,
           });
