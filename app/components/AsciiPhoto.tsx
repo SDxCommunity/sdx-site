@@ -90,11 +90,16 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
       sample.height = rows;
       const sctx = sample.getContext('2d', { willReadFrequently: true });
       if (!sctx) return;
-      const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
-      const sw = w / scale;
-      const sh = h / scale;
+      // Place the whole photo the way object-cover does, then squeeze the box onto the grid. Only
+      // the photo's proportions are used: its reported size changes with the screen's pixel density.
+      const ratio = img.naturalWidth / img.naturalHeight;
+      const coverW = ratio > w / h ? h * ratio : w;
+      const coverH = ratio > w / h ? h : w / ratio;
+      // Cells per CSS pixel. The last column and row can hang past the box, so this is not cols / w.
+      const perX = canvas.width / charWidth / w;
+      const perY = canvas.height / fontPx / h;
       sctx.imageSmoothingQuality = 'high';
-      sctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, 0, 0, cols, rows);
+      sctx.drawImage(img, ((w - coverW) / 2) * perX, ((h - coverH) / 2) * perY, coverW * perX, coverH * perY);
       const data = sctx.getImageData(0, 0, cols, rows).data;
       // The same grade the photo wears, so a character matches the photo it turns into.
       for (let i = 0; i < data.length; i += 4) gradePixel(data, i);
