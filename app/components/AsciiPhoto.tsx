@@ -20,10 +20,8 @@ const DRIFT = 0.13;
 const DRIFT_FRAME_MS = 200;
 /** Over the revealed photo, each cell comes back as a character for this share of the time. */
 const STRAYS = 0.08;
-/** How often a cell's turn comes round. A turn fades in and out over STRAYS of this. */
-const STRAY_CYCLE_MS = 16000;
-/** While strays are fading, redraw this often so the fade is smooth. */
-const STRAY_FRAME_MS = 66;
+/** How often a cell's turn comes round. A turn lasts STRAYS of this, about three and a half seconds. */
+const STRAY_CYCLE_MS = 45000;
 
 /** A steady pseudo-random number from 0 to 1 for a pair of whole numbers. */
 const hash = (a: number, b: number) => {
@@ -37,7 +35,7 @@ type Cell = { x: number; y: number; w: number; h: number; v: number; density: nu
  * A photo drawn in the hero's characters on black. Each character is the average color of
  * the patch of photo it stands for, and how light that patch is picks the character. The
  * hero's slow swirl nudges that lightness, so characters step along the ramp. On hover the
- * cells turn into the photo, lightest first, and now and then a cell fades back to a character for a moment. The photo wears the grade from photoGrade, whose
+ * cells turn into the photo, lightest first, and now and then a cell snaps back to a character for a few seconds. The photo wears the grade from photoGrade, whose
  * filter definition (PhotoGradeDefs) must be on the page. Nothing draws off screen.
  */
 export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string }) {
@@ -75,17 +73,15 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
         const at = v <= 0 ? 0 : v >= 1 ? top : Math.min(top, Math.floor(v * RAMP.length));
         if (cell.v > 1 - progress) {
           // Lighter than the reveal's level: left clear, so the photo shows. Now and then a cell
-          // fades back to its resting look for a moment, then out again.
+          // snaps back to its resting look for a few seconds, then clears again.
           if (!strays) continue;
           const turn = (now / STRAY_CYCLE_MS + cell.turn) % 1;
           if (turn > STRAYS) continue;
-          ctx.globalAlpha = Math.sin((Math.PI * turn) / STRAYS);
         }
         ctx.fillStyle = '#000';
         ctx.fillRect(cell.x, cell.y, cell.w, cell.h);
         ctx.fillStyle = cell.color;
         ctx.fillText(RAMP[at], cell.x, cell.y);
-        ctx.globalAlpha = 1;
       }
     };
 
@@ -170,7 +166,7 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
         const step = Math.min(now - last, 50) / REVEAL_MS;
         progress = target > progress ? Math.min(target, progress + step) : Math.max(target, progress - step);
         render(now);
-      } else if (now - lastDraw >= (progress === 1 ? STRAY_FRAME_MS : DRIFT_FRAME_MS)) {
+      } else if (now - lastDraw >= DRIFT_FRAME_MS) {
         render(now);
       }
       last = now;
