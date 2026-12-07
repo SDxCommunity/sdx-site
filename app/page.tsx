@@ -1,5 +1,6 @@
 import HeroSection from "./components/HeroSection";
 import LoadingStinger from "./components/LoadingStinger";
+import WhatWeDo from "./components/home/WhatWeDo";
 
 /**
  * The home page, one section per line. Each line is either a part of the previous page
@@ -11,7 +12,7 @@ export default function Home() {
       {/* Mounted here, not in the layout, so the chapter sites keep their own entrance. */}
       <LoadingStinger />
       <HeroSection part="hero" />
-      <HeroSection part="what" />
+      <WhatWeDo />
       <HeroSection part="community" />
       <HeroSection part="cta" />
     </main>
