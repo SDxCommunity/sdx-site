@@ -20,8 +20,6 @@ const DRIFT = 0.13;
 const DRIFT_FRAME_MS = 200;
 /** The share of cells that stay as characters over the revealed photo. */
 const STRAYS = 0.05;
-/** How long a cell stays a stray before another takes its place. */
-const STRAY_MS = 1400;
 
 /** A steady pseudo-random number from 0 to 1 for a pair of whole numbers. */
 const hash = (a: number, b: number) => {
@@ -29,13 +27,13 @@ const hash = (a: number, b: number) => {
   return x - Math.floor(x);
 };
 
-type Cell = { x: number; y: number; w: number; h: number; v: number; density: number; phase: number; color: string; light: string };
+type Cell = { x: number; y: number; w: number; h: number; v: number; density: number; phase: number; color: string; light: string; stray: boolean };
 
 /**
  * A photo drawn in the hero's characters on black. Each character is the average color of
  * the patch of photo it stands for, and how light that patch is picks the character. The
  * hero's slow swirl nudges that lightness, so characters step along the ramp. On hover the
- * cells turn into the photo, lightest first, leaving a few stray characters flickering over it. The photo wears the grade from photoGrade, whose
+ * cells turn into the photo, lightest first, leaving a few stray characters drifting over it. The photo wears the grade from photoGrade, whose
  * filter definition (PhotoGradeDefs) must be on the page. Nothing draws off screen.
  */
 export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string }) {
@@ -65,23 +63,18 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const shift = reduceMotion.matches ? 0 : now * 0.0009;
       const top = RAMP.length - 1;
-      const strays = !reduceMotion.matches;
-      // Strays change character once per drift frame, not on every frame of a reveal.
-      const frame = Math.floor(now / DRIFT_FRAME_MS);
       for (let i = 0; i < cells.length; i++) {
         const cell = cells[i];
-        let at = 0;
+        // The cell's character: picked by how strong its color is, nudged by the slow swirl.
+        const v = cell.density + DRIFT * Math.sin(cell.phase - shift);
+        const at = v <= 0 ? 0 : v >= 1 ? top : Math.min(top, Math.floor(v * RAMP.length));
         if (cell.v > 1 - progress) {
-          // Lighter than the reveal's level: left clear, so the photo shows. A few strays stay
-          // behind, flicking through the characters, and the set of strays slowly turns over.
-          if (!strays || hash(i, Math.floor(now / STRAY_MS + cell.phase)) > STRAYS) continue;
-          // Drawn straight onto the photo in a light tint of the cell's color, with no black behind.
+          // Lighter than the reveal's level: left clear, so the photo shows. A fixed few stay behind
+          // as strays, with the same character and drift, drawn on the photo in a light tint.
+          if (!cell.stray) continue;
           ctx.fillStyle = cell.light;
-          ctx.fillText(RAMP[Math.floor(hash(i, frame) * RAMP.length)], cell.x, cell.y);
+          ctx.fillText(RAMP[at], cell.x, cell.y);
           continue;
-        } else {
-          const v = cell.density + DRIFT * Math.sin(cell.phase - shift);
-          at = v <= 0 ? 0 : v >= 1 ? top : Math.min(top, Math.floor(v * RAMP.length));
         }
         ctx.fillStyle = '#000';
         ctx.fillRect(cell.x, cell.y, cell.w, cell.h);
@@ -156,6 +149,7 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
             // Weight comes from the strongest channel, so a deep saturated color gets as much ink as a gray of the same strength.
             density: Math.pow(Math.max(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]) / 255, DENSITY_GAMMA),
             phase: Math.sqrt(dx * dx + dy * dy) * 0.03 + Math.atan2(dy, dx) * 2,
+            stray: hash(c, r) < STRAYS,
             color: `rgb(${Math.min(255, Math.round(data[i * 4] * CHAR_GAIN))},${Math.min(255, Math.round(data[i * 4 + 1] * CHAR_GAIN))},${Math.min(255, Math.round(data[i * 4 + 2] * CHAR_GAIN))})`,
             light: `rgb(${Math.round(255 - (255 - data[i * 4]) * 0.3)},${Math.round(255 - (255 - data[i * 4 + 1]) * 0.3)},${Math.round(255 - (255 - data[i * 4 + 2]) * 0.3)})`,
           });
