@@ -18,8 +18,12 @@ const DENSITY_GAMMA = 0.5;
 const DRIFT = 0.13;
 /** The resting characters redraw this often. They shift slowly, so 5fps is enough. */
 const DRIFT_FRAME_MS = 200;
-/** The share of cells that stay as characters over the revealed photo. */
-const STRAYS = 0.05;
+/** Over the revealed photo, each cell comes back as a character for this share of the time. */
+const STRAYS = 0.08;
+/** How often a cell's turn comes round. A turn fades in and out over STRAYS of this. */
+const STRAY_CYCLE_MS = 16000;
+/** While strays are fading, redraw this often so the fade is smooth. */
+const STRAY_FRAME_MS = 66;
 
 /** A steady pseudo-random number from 0 to 1 for a pair of whole numbers. */
 const hash = (a: number, b: number) => {
@@ -27,21 +31,13 @@ const hash = (a: number, b: number) => {
   return x - Math.floor(x);
 };
 
-/** A cell's own color, made stronger and as bright as it goes, so a stray reads against the photo. */
-const vivid = (r: number, g: number, b: number) => {
-  const gray = (r + g + b) / 3;
-  const sat = [r, g, b].map((ch) => Math.max(0, gray + (ch - gray) * 1.8));
-  const k = 255 / Math.max(sat[0], sat[1], sat[2], 1);
-  return `rgb(${Math.round(sat[0] * k)},${Math.round(sat[1] * k)},${Math.round(sat[2] * k)})`;
-};
-
-type Cell = { x: number; y: number; w: number; h: number; v: number; density: number; phase: number; color: string; light: string; stray: boolean };
+type Cell = { x: number; y: number; w: number; h: number; v: number; density: number; phase: number; color: string; turn: number };
 
 /**
  * A photo drawn in the hero's characters on black. Each character is the average color of
  * the patch of photo it stands for, and how light that patch is picks the character. The
  * hero's slow swirl nudges that lightness, so characters step along the ramp. On hover the
- * cells turn into the photo, lightest first, leaving a few stray characters drifting over it. The photo wears the grade from photoGrade, whose
+ * cells turn into the photo, lightest first, and now and then a cell fades back to a character for a moment. The photo wears the grade from photoGrade, whose
  * filter definition (PhotoGradeDefs) must be on the page. Nothing draws off screen.
  */
 export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string }) {
@@ -71,23 +67,25 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const shift = reduceMotion.matches ? 0 : now * 0.0009;
       const top = RAMP.length - 1;
+      const strays = !reduceMotion.matches;
       for (let i = 0; i < cells.length; i++) {
         const cell = cells[i];
         // The cell's character: picked by how strong its color is, nudged by the slow swirl.
         const v = cell.density + DRIFT * Math.sin(cell.phase - shift);
         const at = v <= 0 ? 0 : v >= 1 ? top : Math.min(top, Math.floor(v * RAMP.length));
         if (cell.v > 1 - progress) {
-          // Lighter than the reveal's level: left clear, so the photo shows. A fixed few stay behind
-          // as strays, with the same character and drift, drawn on the photo in a stronger version of their own color.
-          if (!cell.stray) continue;
-          ctx.fillStyle = cell.light;
-          ctx.fillText(RAMP[at], cell.x, cell.y);
-          continue;
+          // Lighter than the reveal's level: left clear, so the photo shows. Now and then a cell
+          // fades back to its resting look for a moment, then out again.
+          if (!strays) continue;
+          const turn = (now / STRAY_CYCLE_MS + cell.turn) % 1;
+          if (turn > STRAYS) continue;
+          ctx.globalAlpha = Math.sin((Math.PI * turn) / STRAYS);
         }
         ctx.fillStyle = '#000';
         ctx.fillRect(cell.x, cell.y, cell.w, cell.h);
         ctx.fillStyle = cell.color;
         ctx.fillText(RAMP[at], cell.x, cell.y);
+        ctx.globalAlpha = 1;
       }
     };
 
@@ -157,9 +155,8 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
             // Weight comes from the strongest channel, so a deep saturated color gets as much ink as a gray of the same strength.
             density: Math.pow(Math.max(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]) / 255, DENSITY_GAMMA),
             phase: Math.sqrt(dx * dx + dy * dy) * 0.03 + Math.atan2(dy, dx) * 2,
-            stray: hash(c, r) < STRAYS,
+            turn: hash(c, r),
             color: `rgb(${Math.min(255, Math.round(data[i * 4] * CHAR_GAIN))},${Math.min(255, Math.round(data[i * 4 + 1] * CHAR_GAIN))},${Math.min(255, Math.round(data[i * 4 + 2] * CHAR_GAIN))})`,
-            light: vivid(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]),
           });
         }
       }
@@ -173,7 +170,7 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
         const step = Math.min(now - last, 50) / REVEAL_MS;
         progress = target > progress ? Math.min(target, progress + step) : Math.max(target, progress - step);
         render(now);
-      } else if (now - lastDraw >= DRIFT_FRAME_MS) {
+      } else if (now - lastDraw >= (progress === 1 ? STRAY_FRAME_MS : DRIFT_FRAME_MS)) {
         render(now);
       }
       last = now;
