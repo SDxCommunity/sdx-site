@@ -9,7 +9,9 @@ const RAMP = '.·:-=+*&%#@';
 /** The hero's character size. */
 const FONT_PX = 11;
 /** How long the reveal takes, from the lightest cell to the darkest. */
-const REVEAL_MS = 700;
+const REVEAL_MS = 450;
+/** One lift for every character, so thin characters on black read about as bright as the photo. */
+const CHAR_GAIN = 1.6;
 /** How far the slow wave pushes a cell's lightness up and down the ramp. */
 const DRIFT = 0.13;
 /** The resting characters redraw this often. They shift slowly, so 5fps is enough. */
@@ -123,7 +125,7 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
             h: Math.round((r + 1) * fontPx) - y,
             v: ((lum[i] - lo) / range) * 0.999,
             phase: Math.sqrt(dx * dx + dy * dy) * 0.03 + Math.atan2(dy, dx) * 2,
-            color: `rgb(${data[i * 4]},${data[i * 4 + 1]},${data[i * 4 + 2]})`,
+            color: `rgb(${Math.min(255, Math.round(data[i * 4] * CHAR_GAIN))},${Math.min(255, Math.round(data[i * 4 + 1] * CHAR_GAIN))},${Math.min(255, Math.round(data[i * 4 + 2] * CHAR_GAIN))})`,
           });
         }
       }
