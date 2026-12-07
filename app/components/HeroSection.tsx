@@ -59,7 +59,11 @@ const metrics = [
   { value: '15+', label: 'startups' },
 ];
 
-const HeroSection: React.FC = () => {
+/** The four sections of the previous home page. Pass `part` to render one of them on its own. */
+export type HomePart = 'hero' | 'what' | 'community' | 'cta';
+
+const HeroSection: React.FC<{ part?: HomePart }> = ({ part }) => {
+  const show = (p: HomePart) => !part || part === p;
   // On fresh page load the stinger plays (~3s) so we delay hero animations.
   // On navigation from another page the stinger already ran, so use short delays.
   const isFirstLoad = typeof window !== 'undefined' && performance.now() < 4000;
@@ -72,6 +76,7 @@ const HeroSection: React.FC = () => {
   return (
     <>
       {/* Section 1: Hero */}
+      {show('hero') && (
       <div className="relative min-h-screen">
         {/* Full-bleed canvas layer — outside the flex/padding context */}
         <div className="absolute inset-0 w-screen overflow-hidden">
@@ -179,8 +184,10 @@ const HeroSection: React.FC = () => {
 
         </section>
       </div>
+      )}
 
       {/* Section 2: Event Types */}
+      {show('what') && (
       <section className="relative py-24 px-4 sm:px-6 lg:px-8">
         {/* Ghosted letterform */}
         <div className="absolute right-0 top-0 bottom-0 w-[70vw] md:w-[50vw] overflow-hidden" aria-hidden="true">
@@ -220,8 +227,10 @@ const HeroSection: React.FC = () => {
           </MotionSection>
         </div>
       </section>
+      )}
 
       {/* Section 3: Community Proof */}
+      {show('community') && (
       <section className="relative py-24 px-4 sm:px-6 lg:px-8 border-t border-white/5">
         {/* Ghosted letterform */}
         <div className="absolute left-0 top-0 bottom-0 w-[70vw] md:w-[50vw] overflow-hidden" aria-hidden="true">
@@ -286,8 +295,10 @@ const HeroSection: React.FC = () => {
           </MotionGrid>
         </div>
       </section>
+      )}
 
       {/* Section 4: Final CTA */}
+      {show('cta') && (
       <section className="relative py-24 px-4 sm:px-6 lg:px-8 overflow-hidden">
         <PrismaticCanvas intensity="subtle" />
         <MotionSection className="relative z-10 max-w-3xl mx-auto text-center">
@@ -330,6 +341,7 @@ const HeroSection: React.FC = () => {
           </MotionButton>
         </MotionSection>
       </section>
+      )}
     </>
   );
 };
