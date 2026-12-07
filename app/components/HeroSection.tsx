@@ -10,6 +10,7 @@ import BackgroundEffects from './BackgroundEffects';
 import MetaballCanvas from './MetaballCanvas';
 import PrismaticCanvas from './PrismaticCanvas';
 import AsciiButton from './AsciiButton';
+import SdxJoinRow from './SdxJoinRow';
 import MotionSection from './motion/MotionSection';
 import MotionGrid from './motion/MotionGrid';
 import MotionCard from './motion/MotionCard';
@@ -53,12 +54,6 @@ const eventTypes = [
   },
 ];
 
-const metrics = [
-  { value: '3000+', label: 'builders' },
-  { value: '50+', label: 'events' },
-  { value: '15+', label: 'startups' },
-];
-
 /** The four sections of the previous home page. Pass `part` to render one of them on its own. */
 export type HomePart = 'hero' | 'what' | 'community' | 'cta';
 
@@ -98,57 +93,20 @@ const HeroSection: React.FC<{ part?: HomePart }> = ({ part }) => {
               Build here.
             </m.h1>
             <m.p
-              className="text-base md:text-lg text-white/70 max-w-xl mx-auto leading-relaxed mb-10"
+              className="text-base md:text-lg text-white/70 max-w-2xl mx-auto leading-relaxed mb-10"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ ...transitions.appear, delay: d(2.8, 0.4) }}
             >
-              San Diego&apos;s builder-first technology community.
+              the next-gen startup ecosystem for builders in San Diego.
             </m.p>
 
             <m.div
-              className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-12"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ ...transitions.appear, delay: d(3.0, 0.5) }}
             >
-              <MotionButton>
-                <Link
-                  href="https://lu.ma/sdx"
-                  target="_blank"
-                  onClick={() => handleLinkClick('https://lu.ma/sdx', 'hero-cta')}
-                  className="block"
-                >
-                  <AsciiButton>Start Building</AsciiButton>
-                </Link>
-              </MotionButton>
-              <MotionButton>
-                <Link
-                  href="/executives"
-                  onClick={() => handleLinkClick('/executives', 'hero-exec')}
-                  className="btn-outline-glow px-6 py-3 text-xs uppercase tracking-widest rounded-sm block"
-                >
-                  Executive Network &rarr;
-                </Link>
-              </MotionButton>
-            </m.div>
-
-            {/* Metrics bar */}
-            <m.div
-              className="flex flex-wrap items-center justify-center gap-4 md:gap-8 lg:gap-12"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ ...transitions.appear, delay: d(3.2, 0.6) }}
-            >
-              {metrics.map((metric, i) => (
-                <React.Fragment key={metric.label}>
-                  {i > 0 && <div className="hidden md:block w-px h-8 bg-white/10" />}
-                  <div className="bg-white/10 rounded-sm px-4 py-2 text-center">
-                    <span className="block text-xl md:text-2xl font-bold text-white/90">{metric.value}</span>
-                    <span className="block text-xs uppercase tracking-widest text-white/40 mt-0.5">{metric.label}</span>
-                  </div>
-                </React.Fragment>
-              ))}
+              <SdxJoinRow track="hero" />
             </m.div>
           </div>
 
