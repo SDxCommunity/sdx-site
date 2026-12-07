@@ -6,6 +6,7 @@ import MotionGrid from '@/app/components/motion/MotionGrid';
 import MotionCard from '@/app/components/motion/MotionCard';
 import SectionTitle from '@/app/components/SectionTitle';
 import AsciiPhoto from '@/app/components/AsciiPhoto';
+import { PhotoGradeDefs } from '@/app/components/photoGrade';
 import { Count } from '@/app/components/StatStrip';
 
 const stats = [
@@ -37,6 +38,7 @@ const STRIPES = 'repeating-linear-gradient(135deg, rgba(255,255,255,0.035) 0 1px
 export default function WhatWeDo() {
   return (
     <section className="relative py-20 md:py-28 px-4 sm:px-6 lg:px-8">
+      <PhotoGradeDefs />
       <div className="max-w-6xl mx-auto">
         <div className="grid lg:grid-cols-12 gap-10 lg:gap-16 items-center">
           <MotionSection className="lg:col-span-6">

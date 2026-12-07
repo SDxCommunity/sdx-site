@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import Image from 'next/image';
+import { PHOTO_GRADE_ID, gradePixel } from './photoGrade';
 
 /** The hero field's characters, from darkest to brightest. */
 const RAMP = '.·:-=+*&%#@';
@@ -20,7 +21,8 @@ type Cell = { x: number; y: number; w: number; h: number; v: number; phase: numb
  * A photo drawn in the hero's characters on black. Each character is the average color of
  * the patch of photo it stands for, and how light that patch is picks the character. The
  * hero's slow swirl nudges that lightness, so characters step along the ramp. On hover the
- * cells turn into the photo, lightest first. Nothing draws off screen or once fully revealed.
+ * cells turn into the photo, lightest first. The photo wears the grade from photoGrade, whose
+ * filter definition (PhotoGradeDefs) must be on the page. Nothing draws off screen or once fully revealed.
  */
 export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string }) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -90,6 +92,8 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
       sctx.imageSmoothingQuality = 'high';
       sctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, 0, 0, cols, rows);
       const data = sctx.getImageData(0, 0, cols, rows).data;
+      // The same grade the photo wears, so a character matches the photo it turns into.
+      for (let i = 0; i < data.length; i += 4) gradePixel(data, i);
 
       // Stretch the photo's own range, so a dim photo still gets a full spread of characters.
       let lo = 1;
@@ -187,7 +191,20 @@ export default function AsciiPhoto({ src, sizes }: { src: string; sizes?: string
 
   return (
     <div ref={boxRef} className="absolute inset-0 bg-black">
-      <Image ref={imgRef} src={src} alt="" fill sizes={sizes} className="object-cover" />
+      <Image
+        ref={imgRef}
+        src={src}
+        alt=""
+        fill
+        sizes={sizes}
+        className="object-cover"
+        style={{ filter: `url(#${PHOTO_GRADE_ID})` }}
+      />
+      {/* A soft vignette, part of the grade */}
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{ background: 'radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.4) 100%)' }}
+      />
       <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" />
     </div>
   );
