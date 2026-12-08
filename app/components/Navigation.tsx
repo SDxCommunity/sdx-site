@@ -38,7 +38,7 @@ const Navigation: React.FC = () => {
     href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
 
   const linkClass = (href: string) =>
-    `px-3 py-2 text-sm transition-colors duration-200 ${
+    `px-3 py-2 text-xs uppercase tracking-widest transition-colors duration-200 ${
       isActive(href) ? 'text-white' : 'text-white/60 hover:text-white'
     }`;
 
@@ -53,20 +53,26 @@ const Navigation: React.FC = () => {
   const joinButton = (
     <MotionButton>
       <Link href={joinHref} target="_blank" onClick={() => handleLinkClick(joinHref)} className="block">
-        <AsciiButton contentClassName="px-6 py-2">Join</AsciiButton>
+        {onChapterSite ? <AsciiButton contentClassName="px-6 py-2">Join</AsciiButton> : <AsciiButton>Join</AsciiButton>}
       </Link>
     </MotionButton>
   );
 
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50 bg-black/30 backdrop-blur-md">
+    // The main site keeps its original bar: taller, nearly solid, with a hairline under it.
+    // The chapter sites keep the slim see-through bar.
+    <nav
+      className={`fixed top-0 left-0 right-0 z-50 backdrop-blur-md ${
+        onChapterSite ? 'bg-black/30' : 'bg-black/90 border-b border-white/5'
+      }`}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex h-14 items-center justify-between">
+        <div className={`flex items-center justify-between ${onChapterSite ? 'h-14' : 'h-20'}`}>
           {/* Logo */}
           <LogoContextMenu>
             <Link href="/" className="flex-shrink-0 group relative" onClick={() => handleLinkClick('/')}>
               <m.span
-                className="font-display text-3xl tracking-tight flex relative"
+                className={`font-display tracking-tight flex relative ${onChapterSite ? 'text-3xl' : 'text-4xl'}`}
                 whileHover={{ scale: 1.05 }}
                 transition={{ type: 'spring', stiffness: 400, damping: 25 }}
               >
@@ -132,7 +138,7 @@ const Navigation: React.FC = () => {
                           href={link.href}
                           onClick={() => handleLinkClick(link.href)}
                           aria-current={isActive(link.href) ? 'page' : undefined}
-                          className={`px-6 py-3 text-base transition-colors duration-200 hover:bg-white/[0.03] ${
+                          className={`px-6 py-3 text-xs uppercase tracking-widest transition-colors duration-200 hover:bg-white/[0.03] ${
                             isActive(link.href) ? 'text-white' : 'text-white/60 hover:text-white'
                           }`}
                         >
@@ -147,6 +153,7 @@ const Navigation: React.FC = () => {
           </div>
         </div>
       </div>
+      {!onChapterSite && <div className="h-px w-full bg-gradient-to-r from-transparent via-white/10 to-transparent" />}
     </nav>
   );
 };
